@@ -10,7 +10,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.inputmethod.InputMethodManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -31,7 +34,13 @@ import java.util.List;
 public class MainActivity extends Activity {
     private SharedPreferences sp;
     private TextView sub, linkBar, pendingBar, emptyTitle, emptyText;
+    private static final int PAGE = 15;
     private EditText search;
+    private LinearLayout bar, sbox, pager;
+    private ImageView prevBtn, nextBtn;
+    private TextView pageText, pageSub;
+    private int page = 0;
+    private boolean searchOpen = false;
     private ListView list;
     private LinearLayout emptyBox;
     private BaseAdapter adapter;
@@ -74,11 +83,36 @@ public class MainActivity extends Activity {
         head.addView(setBtn);
         root.addView(head, Ui.lp(this, -1, -2, 0f, 0, 0, 0, 16));
 
-        // ----- search -----
-        LinearLayout sbox = new LinearLayout(this);
+        // ----- page bar (left) + search icon (right) -----
+        bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        pager = new LinearLayout(this);
+        pager.setGravity(Gravity.CENTER_VERTICAL);
+        pager.setBackground(Ui.card(this, Ui.PANEL, 16));
+        prevBtn = pageArrow(false);
+        nextBtn = pageArrow(true);
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER_HORIZONTAL);
+        pageText = Ui.tv(this, "", 15, Ui.FG, true);
+        pageSub = Ui.tv(this, "", 11, Ui.MUTED, false);
+        pageSub.setSingleLine(true);
+        pageSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mid.addView(pageText);
+        mid.addView(pageSub);
+        pager.addView(prevBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        pager.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
+        pager.addView(nextBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        bar.addView(pager, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        ImageView searchBtn = Ui.iconButton(this, R.drawable.ic_search, 48);
+        bar.addView(searchBtn, Ui.lp(this, dp(48), dp(48), 0f, 10, 0, 0, 0));
+        root.addView(bar, Ui.lp(this, -1, -2, 0f, 0, 0, 0, 12));
+
+        // ----- search field (hidden until the search icon is tapped) -----
+        sbox = new LinearLayout(this);
         sbox.setGravity(Gravity.CENTER_VERTICAL);
         sbox.setBackground(Ui.card(this, Ui.PANEL, 16));
-        sbox.setPadding(dp(14), 0, dp(14), 0);
+        sbox.setPadding(dp(14), 0, dp(6), 0);
         ImageView si = Ui.icon(this, R.drawable.ic_search, Ui.MUTED, 20);
         sbox.addView(si);
         search = new EditText(this);
@@ -90,7 +124,17 @@ public class MainActivity extends Activity {
         search.setBackground(null);
         search.setPadding(dp(10), dp(13), 0, dp(13));
         sbox.addView(search, new LinearLayout.LayoutParams(0, -2, 1f));
+        ImageView closeS = new ImageView(this);
+        closeS.setImageResource(R.drawable.ic_close);
+        closeS.setColorFilter(Ui.MUTED);
+        closeS.setPadding(dp(10), dp(10), dp(10), dp(10));
+        sbox.addView(closeS, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        sbox.setVisibility(View.GONE);
         root.addView(sbox, Ui.lp(this, -1, -2, 0f, 0, 0, 0, 12));
+        searchBtn.setOnClickListener(v -> openSearch());
+        closeS.setOnClickListener(v -> closeSearch());
+        prevBtn.setOnClickListener(v -> goPage(-1));
+        nextBtn.setOnClickListener(v -> goPage(1));
 
         // ----- banners -----
         linkBar = banner(Ui.ACCENT, Ui.ACCENT_B);
@@ -119,6 +163,22 @@ public class MainActivity extends Activity {
             @Override public View getView(int i, View cv, ViewGroup parent) { return rowView(shown.get(i)); }
         };
         list.setAdapter(adapter);
+        final GestureDetector swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null || e2 == null) return false;
+                float dx = e2.getX() - e1.getX(), dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > dp(90) && Math.abs(dx) > 2 * Math.abs(dy)) {
+                    goPage(dx < 0 ? 1 : -1);
+                    return true;
+                }
+                return false;
+            }
+        });
+        list.setOnTouchListener((v, ev) -> {
+            swipe.onTouchEvent(ev);
+            return false;
+        });
         listWrap.addView(list, new FrameLayout.LayoutParams(-1, -1));
 
         emptyBox = new LinearLayout(this);
@@ -273,16 +333,84 @@ public class MainActivity extends Activity {
         updatePendingUi();
     }
 
+    private int pageCount() { return Math.max(1, (all.size() + PAGE - 1) / PAGE); }
+
+    private boolean searching() { return !search.getText().toString().trim().isEmpty(); }
+
+    private ImageView pageArrow(boolean next) {
+        ImageView v = new ImageView(this);
+        v.setImageResource(R.drawable.ic_back);
+        v.setColorFilter(Ui.FG);
+        if (next) v.setRotation(180f);
+        v.setPadding(dp(13), dp(13), dp(13), dp(13));
+        v.setBackground(Ui.ripple(this, Ui.rounded(this, 0x00000000, 16), 16));
+        return v;
+    }
+
+    private void goPage(int delta) {
+        if (searching()) return;
+        int np = page + delta;
+        if (np < 0 || np >= pageCount()) return;
+        page = np;
+        applyFilter();
+        list.setSelection(0);
+    }
+
+    private void openSearch() {
+        searchOpen = true;
+        bar.setVisibility(View.GONE);
+        sbox.setVisibility(View.VISIBLE);
+        search.requestFocus();
+        InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.showSoftInput(search, 0);
+    }
+
+    private void closeSearch() {
+        searchOpen = false;
+        search.setText("");
+        sbox.setVisibility(View.GONE);
+        bar.setVisibility(View.VISIBLE);
+        InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        applyFilter();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (searchOpen) closeSearch();
+        else super.onBackPressed();
+    }
+
     private void applyFilter() {
         String q = search.getText().toString().toLowerCase().trim();
+        boolean searching = !q.isEmpty();
         shown.clear();
-        for (JSONObject a : all) {
-            String blob = (a.optString("name") + " " + a.optString("email") + " " + a.optString("tag")).toLowerCase();
-            if (q.isEmpty() || blob.contains(q)) shown.add(a);
+        int pages = pageCount();
+        if (page >= pages) page = pages - 1;
+        if (page < 0) page = 0;
+        if (searching) {
+            for (JSONObject a : all) {
+                String blob = (a.optString("name") + " " + a.optString("email") + " " + a.optString("tag")).toLowerCase();
+                if (blob.contains(q)) shown.add(a);
+            }
+        } else {
+            int from = page * PAGE, to = Math.min(all.size(), from + PAGE);
+            for (int i = from; i < to; i++) shown.add(all.get(i));
         }
         adapter.notifyDataSetChanged();
-        boolean empty = shown.isEmpty();
-        emptyBox.setVisibility(empty ? View.VISIBLE : View.GONE);
+
+        pager.setVisibility(all.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+        pageText.setText("Page " + (page + 1) + " / " + pages);
+        if (!shown.isEmpty() && !searching) {
+            String first = shown.get(0).optString("name"), last = shown.get(shown.size() - 1).optString("name");
+            pageSub.setText(shown.size() == 1 ? first : first + "  \u2013  " + last);
+        } else {
+            pageSub.setText("");
+        }
+        prevBtn.setAlpha(page > 0 ? 1f : 0.3f);
+        nextBtn.setAlpha(page < pages - 1 ? 1f : 0.3f);
+
+        emptyBox.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
         if (all.isEmpty()) {
             emptyTitle.setText("No accounts yet");
             emptyText.setText("Create an account to keep its login and browsing data safe on this phone.");
@@ -367,6 +495,10 @@ public class MainActivity extends Activity {
                     try {
                         if (existing == null) {
                             JSONObject o = Store.addAccount(this, name, email, tag);
+                            List<JSONObject> l = Store.accounts(this);
+                            for (int i = 0; i < l.size(); i++) {
+                                if (l.get(i).optString("id").equals(o.optString("id"))) page = i / PAGE;
+                            }
                             reload();
                             openAccount(o);
                         } else {
