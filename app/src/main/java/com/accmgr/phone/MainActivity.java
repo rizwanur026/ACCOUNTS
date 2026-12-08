@@ -88,24 +88,29 @@ public class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         pager = new LinearLayout(this);
         pager.setGravity(Gravity.CENTER_VERTICAL);
-        pager.setBackground(Ui.card(this, Ui.PANEL, 26));
-        pager.setPadding(dp(6), 0, dp(6), 0);
+        pager.setBackground(Ui.card(this, Ui.PANEL, 16));
         prevBtn = pageArrow(false);
         nextBtn = pageArrow(true);
+        LinearLayout mid = new LinearLayout(this);
+        mid.setGravity(Gravity.CENTER);
+        mid.addView(Ui.icon(this, R.drawable.ic_grid, Ui.ACCENT, 17));
         pageText = new TextView(this);
-        pageText.setGravity(Gravity.CENTER);
         pageText.setSingleLine(true);
         pageText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pageText.setGravity(Gravity.CENTER);
         pageText.setTextColor(Ui.FG);
-        pager.addView(prevBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        pager.addView(pageText, new LinearLayout.LayoutParams(0, -2, 1f));
-        pager.addView(nextBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        mid.addView(pageText, Ui.lp(this, -2, -2, 0f, 9, 0, 0, 0));
+        pager.addView(prevBtn, new LinearLayout.LayoutParams(dp(50), -1));
+        pager.addView(vline(), new LinearLayout.LayoutParams(dp(1), dp(24)));
+        pager.addView(mid, new LinearLayout.LayoutParams(0, -1, 1f));
+        pager.addView(vline(), new LinearLayout.LayoutParams(dp(1), dp(24)));
+        pager.addView(nextBtn, new LinearLayout.LayoutParams(dp(50), -1));
         bar.addView(pager, new LinearLayout.LayoutParams(0, dp(52), 1f));
         ImageView searchBtn = new ImageView(this);
         searchBtn.setImageResource(R.drawable.ic_search);
-        searchBtn.setColorFilter(0xFFFFFFFF);
-        searchBtn.setPadding(dp(14), dp(14), dp(14), dp(14));
-        searchBtn.setBackground(Ui.ripple(this, Ui.gradient(this, Ui.ACCENT, Ui.ACCENT_B, 26), 26));
+        searchBtn.setColorFilter(Ui.FG);
+        searchBtn.setPadding(dp(15), dp(15), dp(15), dp(15));
+        searchBtn.setBackground(Ui.ripple(this, Ui.card(this, Ui.PANEL, 16), 16));
         bar.addView(searchBtn, Ui.lp(this, dp(52), dp(52), 0f, 10, 0, 0, 0));
         root.addView(bar, Ui.lp(this, -1, -2, 0f, 0, 0, 0, 12));
 
@@ -341,10 +346,16 @@ public class MainActivity extends Activity {
     private ImageView pageArrow(boolean next) {
         ImageView v = new ImageView(this);
         v.setImageResource(R.drawable.ic_back);
-        v.setColorFilter(0xFFFFFFFF);
+        v.setColorFilter(Ui.FG);
         if (next) v.setRotation(180f);
-        v.setPadding(dp(10), dp(10), dp(10), dp(10));
-        v.setBackground(Ui.ripple(this, Ui.gradient(this, Ui.ACCENT, Ui.ACCENT_B, 20), 20));
+        v.setPadding(dp(13), dp(14), dp(13), dp(14));
+        v.setBackground(Ui.ripple(this, Ui.rounded(this, 0x00000000, 16), 16));
+        return v;
+    }
+
+    private View vline() {
+        View v = new View(this);
+        v.setBackgroundColor(Ui.BORDER);
         return v;
     }
 
@@ -401,20 +412,21 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
 
         pager.setVisibility(all.isEmpty() ? View.INVISIBLE : View.VISIBLE);
-        String pg = (page + 1) + "/" + pages;
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(pg);
-        sb.setSpan(new android.text.style.AbsoluteSizeSpan(22, true), 0, pg.length(), 0);
-        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, pg.length(), 0);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.FG), 0, pg.length(), 0);
+        String curPg = String.valueOf(page + 1);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(curPg + " / " + pages);
+        sb.setSpan(new android.text.style.AbsoluteSizeSpan(20, true), 0, curPg.length(), 0);
+        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, curPg.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.FG), 0, curPg.length(), 0);
+        sb.setSpan(new android.text.style.AbsoluteSizeSpan(14, true), curPg.length(), sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.MUTED), curPg.length(), sb.length(), 0);
         if (!shown.isEmpty() && !searching) {
             String first = shown.get(0).optString("name"), last = shown.get(shown.size() - 1).optString("name");
             String range = shown.size() == 1 ? first : first + " \u2013 " + last;
             int st = sb.length();
             sb.append("   \u00B7   ").append(range);
+            sb.setSpan(new android.text.style.AbsoluteSizeSpan(14, true), st, sb.length(), 0);
             sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.MUTED), st, st + 7, 0);
-            sb.setSpan(new android.text.style.AbsoluteSizeSpan(17, true), st + 7, sb.length(), 0);
-            sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st + 7, sb.length(), 0);
-            sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFB4A8FF), st + 7, sb.length(), 0);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFD6D6E4), st + 7, sb.length(), 0);
         }
         pageText.setText(sb);
         prevBtn.setAlpha(page > 0 ? 1f : 0.3f);

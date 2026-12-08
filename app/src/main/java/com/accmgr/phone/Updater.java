@@ -54,29 +54,44 @@ final class Updater {
         }
         new Thread(() -> {
             try {
-                // The normal release page redirects to the newest tag. It isn't limited like the GitHub API.
-                String repo = BuildConfig.GH_REPO;
-                HttpURLConnection h = (HttpURLConnection) new URL(
-                        "https://github.com/" + repo + "/releases/latest").openConnection();
-                h.setInstanceFollowRedirects(false);
-                h.setConnectTimeout(10000);
-                h.setReadTimeout(20000);
-                h.setRequestProperty("User-Agent", "Slots");
-                int code = h.getResponseCode();
-                String loc = h.getHeaderField("Location");
-                h.disconnect();
-                if (code == 404) {
-                    if (manual) cb.result(null, null, "No release found. Make sure the GitHub repo is Public.");
-                    return;
+                // The release page redirects to the newest tag. Follow every redirect (also when the repo was renamed).
+                String url = "https://github.com/" + BuildConfig.GH_REPO + "/releases/latest";
+                String tagUrl = null;
+                int code = 0;
+                for (int hop = 0; hop < 6 && tagUrl == null; hop++) {
+                    HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                    h.setInstanceFollowRedirects(false);
+                    h.setConnectTimeout(10000);
+                    h.setReadTimeout(20000);
+                    h.setRequestProperty("User-Agent", "Slots");
+                    code = h.getResponseCode();
+                    String loc = h.getHeaderField("Location");
+                    h.disconnect();
+                    if (code >= 300 && code < 400 && loc != null) {
+                        if (loc.startsWith("/")) loc = "https://github.com" + loc;
+                        if (!loc.startsWith("https://github.com/")) break;
+                        if (loc.contains("/releases/tag/")) tagUrl = loc;
+                        else url = loc;
+                    } else {
+                        break;
+                    }
                 }
-                if (code < 300 || code >= 400 || loc == null || !loc.contains("/tag/")) {
+                if (tagUrl == null) {
+                    if (code == 404) {
+                        if (manual) cb.result(null, null, "No release found. Make sure the GitHub repo is Public.");
+                        return;
+                    }
                     throw new IOException("GitHub " + code);
                 }
-                String tag = loc.substring(loc.lastIndexOf("/tag/") + 5);
+                int at = tagUrl.indexOf("/releases/tag/");
+                String ownerRepo = tagUrl.substring("https://github.com/".length(), at);
+                String tag = tagUrl.substring(at + "/releases/tag/".length());
                 int q = tag.indexOf('?');
                 if (q >= 0) tag = tag.substring(0, q);
+                int h2 = tag.indexOf('#');
+                if (h2 >= 0) tag = tag.substring(0, h2);
                 int tagNum = Integer.parseInt(tag.replaceAll("[^0-9]", ""));
-                String assetUrl = "https://github.com/" + repo + "/releases/download/" + tag + "/Accounts.apk";
+                String assetUrl = "https://github.com/" + ownerRepo + "/releases/download/" + tag + "/Accounts.apk";
                 if (tagNum > installed) cb.result(tag, assetUrl, "Update " + tag + " is ready.");
                 else if (manual) cb.result(null, null, "You have the latest version.");
             } catch (Exception e) {
@@ -171,6 +186,9 @@ final class Updater {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        if (Build.VERSION.SDK_INT >= 31) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
         int id = pi.createSession(params);
         PackageInstaller.Session s = pi.openSession(id);
         try {
