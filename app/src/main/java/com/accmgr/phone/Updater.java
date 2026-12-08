@@ -54,35 +54,30 @@ final class Updater {
         }
         new Thread(() -> {
             try {
+                // The normal release page redirects to the newest tag. It isn't limited like the GitHub API.
+                String repo = BuildConfig.GH_REPO;
                 HttpURLConnection h = (HttpURLConnection) new URL(
-                        "https://api.github.com/repos/" + BuildConfig.GH_REPO + "/releases/latest").openConnection();
+                        "https://github.com/" + repo + "/releases/latest").openConnection();
+                h.setInstanceFollowRedirects(false);
                 h.setConnectTimeout(10000);
                 h.setReadTimeout(20000);
-                h.setRequestProperty("Accept", "application/vnd.github+json");
                 h.setRequestProperty("User-Agent", "Accounts");
                 int code = h.getResponseCode();
+                String loc = h.getHeaderField("Location");
+                h.disconnect();
                 if (code == 404) {
-                    if (manual) cb.result(null, null, "No update found. The GitHub repo must be public.");
+                    if (manual) cb.result(null, null, "No release found. Make sure the GitHub repo is Public.");
                     return;
                 }
-                if (code != 200) throw new IOException("GitHub " + code);
-                ByteArrayOutputStream b = new ByteArrayOutputStream();
-                Store.copy(h.getInputStream(), b);
-                JSONObject j = new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8));
-                String tag = j.optString("tag_name");
-                int tagNum = Integer.parseInt(tag.replaceAll("[^0-9]", ""));
-                String assetUrl = null;
-                JSONArray assets = j.optJSONArray("assets");
-                if (assets != null) {
-                    for (int k = 0; k < assets.length(); k++) {
-                        JSONObject a = assets.getJSONObject(k);
-                        if (a.optString("name").endsWith(".apk")) {
-                            assetUrl = a.optString("browser_download_url");
-                            break;
-                        }
-                    }
+                if (code < 300 || code >= 400 || loc == null || !loc.contains("/tag/")) {
+                    throw new IOException("GitHub " + code);
                 }
-                if (assetUrl != null && tagNum > installed) cb.result(tag, assetUrl, "Update " + tag + " is ready.");
+                String tag = loc.substring(loc.lastIndexOf("/tag/") + 5);
+                int q = tag.indexOf('?');
+                if (q >= 0) tag = tag.substring(0, q);
+                int tagNum = Integer.parseInt(tag.replaceAll("[^0-9]", ""));
+                String assetUrl = "https://github.com/" + repo + "/releases/download/" + tag + "/Accounts.apk";
+                if (tagNum > installed) cb.result(tag, assetUrl, "Update " + tag + " is ready.");
                 else if (manual) cb.result(null, null, "You have the latest version.");
             } catch (Exception e) {
                 if (manual) cb.result(null, null, "Couldn't check for updates: " + e.getMessage());
