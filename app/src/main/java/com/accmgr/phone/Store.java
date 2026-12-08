@@ -507,7 +507,7 @@ final class Store {
             File af = new File(tmp, "accounts.json");
             if (!af.exists()) {
                 throw new IOException(enc ? "Wrong password or damaged backup file"
-                        : "This is not an Accounts backup");
+                        : "This is not a Slots backup");
             }
             JSONArray arr = new JSONArray(readText(af));
             int count = 0;

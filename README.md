@@ -1,4 +1,4 @@
-# Accounts
+# Slots
 
 A private, all-in-one account browser for Android. Every account keeps its own login,
 cookies and history. Everything is stored only on the phone.

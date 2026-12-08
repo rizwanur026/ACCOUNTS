@@ -1,4 +1,4 @@
-# Accounts - Project Guide
+# Slots - Project Guide
 
 Standalone Android app. No PC, no server, no Tailscale.
 

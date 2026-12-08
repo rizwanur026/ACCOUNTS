@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private EditText search;
     private LinearLayout bar, sbox, pager;
     private ImageView prevBtn, nextBtn;
-    private TextView pageText, pageSub;
+    private TextView pageText;
     private int page = 0;
     private boolean searchOpen = false;
     private ListView list;
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
         head.addView(logo, new LinearLayout.LayoutParams(dp(46), dp(46)));
         LinearLayout tcol = new LinearLayout(this);
         tcol.setOrientation(LinearLayout.VERTICAL);
-        tcol.addView(Ui.tv(this, "Accounts", 26, Ui.FG, true));
+        tcol.addView(Ui.tv(this, "Slots", 26, Ui.FG, true));
         sub = Ui.tv(this, "", 12, Ui.MUTED, false);
         tcol.addView(sub);
         head.addView(tcol, Ui.lp(this, 0, -2, 1f, 14, 0, 8, 0));
@@ -88,24 +88,25 @@ public class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         pager = new LinearLayout(this);
         pager.setGravity(Gravity.CENTER_VERTICAL);
-        pager.setBackground(Ui.card(this, Ui.PANEL, 16));
+        pager.setBackground(Ui.card(this, Ui.PANEL, 26));
+        pager.setPadding(dp(6), 0, dp(6), 0);
         prevBtn = pageArrow(false);
         nextBtn = pageArrow(true);
-        LinearLayout mid = new LinearLayout(this);
-        mid.setOrientation(LinearLayout.VERTICAL);
-        mid.setGravity(Gravity.CENTER_HORIZONTAL);
-        pageText = Ui.tv(this, "", 15, Ui.FG, true);
-        pageSub = Ui.tv(this, "", 11, Ui.MUTED, false);
-        pageSub.setSingleLine(true);
-        pageSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        mid.addView(pageText);
-        mid.addView(pageSub);
-        pager.addView(prevBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        pager.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
-        pager.addView(nextBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        bar.addView(pager, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        ImageView searchBtn = Ui.iconButton(this, R.drawable.ic_search, 48);
-        bar.addView(searchBtn, Ui.lp(this, dp(48), dp(48), 0f, 10, 0, 0, 0));
+        pageText = new TextView(this);
+        pageText.setGravity(Gravity.CENTER);
+        pageText.setSingleLine(true);
+        pageText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pageText.setTextColor(Ui.FG);
+        pager.addView(prevBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        pager.addView(pageText, new LinearLayout.LayoutParams(0, -2, 1f));
+        pager.addView(nextBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        bar.addView(pager, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        ImageView searchBtn = new ImageView(this);
+        searchBtn.setImageResource(R.drawable.ic_search);
+        searchBtn.setColorFilter(0xFFFFFFFF);
+        searchBtn.setPadding(dp(14), dp(14), dp(14), dp(14));
+        searchBtn.setBackground(Ui.ripple(this, Ui.gradient(this, Ui.ACCENT, Ui.ACCENT_B, 26), 26));
+        bar.addView(searchBtn, Ui.lp(this, dp(52), dp(52), 0f, 10, 0, 0, 0));
         root.addView(bar, Ui.lp(this, -1, -2, 0f, 0, 0, 0, 12));
 
         // ----- search field (hidden until the search icon is tapped) -----
@@ -155,7 +156,7 @@ public class MainActivity extends Activity {
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setVerticalScrollBarEnabled(false);
         list.setClipToPadding(false);
-        list.setPadding(0, 0, 0, dp(110));
+        list.setPadding(0, 0, 0, 0);
         adapter = new BaseAdapter() {
             @Override public int getCount() { return shown.size(); }
             @Override public Object getItem(int i) { return shown.get(i); }
@@ -340,10 +341,10 @@ public class MainActivity extends Activity {
     private ImageView pageArrow(boolean next) {
         ImageView v = new ImageView(this);
         v.setImageResource(R.drawable.ic_back);
-        v.setColorFilter(Ui.FG);
+        v.setColorFilter(0xFFFFFFFF);
         if (next) v.setRotation(180f);
-        v.setPadding(dp(13), dp(13), dp(13), dp(13));
-        v.setBackground(Ui.ripple(this, Ui.rounded(this, 0x00000000, 16), 16));
+        v.setPadding(dp(10), dp(10), dp(10), dp(10));
+        v.setBackground(Ui.ripple(this, Ui.gradient(this, Ui.ACCENT, Ui.ACCENT_B, 20), 20));
         return v;
     }
 
@@ -400,13 +401,22 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
 
         pager.setVisibility(all.isEmpty() ? View.INVISIBLE : View.VISIBLE);
-        pageText.setText("Page " + (page + 1) + " / " + pages);
+        String pg = (page + 1) + "/" + pages;
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(pg);
+        sb.setSpan(new android.text.style.AbsoluteSizeSpan(22, true), 0, pg.length(), 0);
+        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, pg.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.FG), 0, pg.length(), 0);
         if (!shown.isEmpty() && !searching) {
             String first = shown.get(0).optString("name"), last = shown.get(shown.size() - 1).optString("name");
-            pageSub.setText(shown.size() == 1 ? first : first + "  \u2013  " + last);
-        } else {
-            pageSub.setText("");
+            String range = shown.size() == 1 ? first : first + " \u2013 " + last;
+            int st = sb.length();
+            sb.append("   \u00B7   ").append(range);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.MUTED), st, st + 7, 0);
+            sb.setSpan(new android.text.style.AbsoluteSizeSpan(17, true), st + 7, sb.length(), 0);
+            sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st + 7, sb.length(), 0);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFB4A8FF), st + 7, sb.length(), 0);
         }
+        pageText.setText(sb);
         prevBtn.setAlpha(page > 0 ? 1f : 0.3f);
         nextBtn.setAlpha(page < pages - 1 ? 1f : 0.3f);
 

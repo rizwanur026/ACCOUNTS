@@ -61,7 +61,7 @@ final class Updater {
                 h.setInstanceFollowRedirects(false);
                 h.setConnectTimeout(10000);
                 h.setReadTimeout(20000);
-                h.setRequestProperty("User-Agent", "Accounts");
+                h.setRequestProperty("User-Agent", "Slots");
                 int code = h.getResponseCode();
                 String loc = h.getHeaderField("Location");
                 h.disconnect();
@@ -88,7 +88,7 @@ final class Updater {
     /** Pop-up: "Update available" with Update now / Later. */
     static void prompt(final Activity a, String tag, final String assetUrl) {
         Ui.dialog(a, "Update available",
-                "Version " + tag + " is ready. Accounts will download it and ask you to confirm the install. Your accounts and logins stay as they are.",
+                "Version " + tag + " is ready. Slots will download it and ask you to confirm the install. Your accounts and logins stay as they are.",
                 null, "Later", "Update now", false, () -> {
                     install(a, assetUrl);
                     return true;
@@ -141,7 +141,7 @@ final class Updater {
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
-        c.setRequestProperty("User-Agent", "Accounts");
+        c.setRequestProperty("User-Agent", "Slots");
         if (c.getResponseCode() != 200) throw new IOException("Download " + c.getResponseCode());
         long total = c.getContentLengthLong();
         InputStream in = c.getInputStream();

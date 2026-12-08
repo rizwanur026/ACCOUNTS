@@ -32,6 +32,8 @@ public class SettingsActivity extends android.app.Activity {
     private SharedPreferences sp;
     private TextView cacheSub, updSub;
     private LinearLayout usageBox;
+    private boolean usageOpen = false;
+    private Store.Usage lastUsage;
 
     private int dp(int v) { return Ui.dp(this, v); }
 
@@ -112,14 +114,6 @@ public class SettingsActivity extends android.app.Activity {
         up.addView(updRow);
         root.addView(up);
 
-        // ----- Danger -----
-        root.addView(section("DANGER ZONE"));
-        LinearLayout dz = card();
-        View eraseRow = row("Erase all data", "Delete every account, login and history from this phone", v -> eraseAll());
-        ((TextView) ((LinearLayout) eraseRow).getChildAt(0)).setTextColor(Ui.DANGER);
-        dz.addView(eraseRow);
-        root.addView(dz);
-
         // ----- About -----
         LinearLayout about = new LinearLayout(this);
         about.setOrientation(LinearLayout.VERTICAL);
@@ -127,7 +121,7 @@ public class SettingsActivity extends android.app.Activity {
         ImageView lg = new ImageView(this);
         lg.setImageResource(R.drawable.logo);
         about.addView(lg, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        about.addView(Ui.tv(this, "Accounts", 16, Ui.FG, true), Ui.lp(this, -2, -2, 0f, 0, 10, 0, 0));
+        about.addView(Ui.tv(this, "Slots", 16, Ui.FG, true), Ui.lp(this, -2, -2, 0f, 0, 10, 0, 0));
         TextView ver = Ui.tv(this, "Version " + versionName() + "\nEverything stays on this phone.", 12, Ui.MUTED, false);
         ver.setGravity(Gravity.CENTER);
         about.addView(ver, Ui.lp(this, -2, -2, 0f, 0, 4, 0, 0));
@@ -247,9 +241,27 @@ public class SettingsActivity extends android.app.Activity {
     }
 
     private void showUsage(Store.Usage u) {
+        lastUsage = u;
         usageBox.removeAllViews();
-        usageBox.addView(Ui.tv(this, "Total data on this phone", 12, Ui.MUTED, false));
-        usageBox.addView(Ui.tv(this, Ui.size(u.total), 28, Ui.FG, true));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout hcol = new LinearLayout(this);
+        hcol.setOrientation(LinearLayout.VERTICAL);
+        hcol.addView(Ui.tv(this, "TOTAL DATA ON THIS PHONE", 11, Ui.MUTED, true));
+        hcol.addView(Ui.tv(this, Ui.size(u.total), 28, Ui.FG, true));
+        head.addView(hcol, new LinearLayout.LayoutParams(0, -2, 1f));
+        ImageView arrow = new ImageView(this);
+        arrow.setImageResource(R.drawable.ic_back);
+        arrow.setColorFilter(Ui.FG);
+        arrow.setRotation(usageOpen ? 90f : -90f);
+        arrow.setPadding(dp(9), dp(9), dp(9), dp(9));
+        arrow.setBackground(Ui.card(this, Ui.PANEL2, 18));
+        head.addView(arrow, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        head.setOnClickListener(x -> {
+            usageOpen = !usageOpen;
+            showUsage(lastUsage);
+        });
+        usageBox.addView(head);
         long[] v = {u.sessions, u.history, u.cache, u.other};
         int[] col = {Ui.ACCENT, Ui.ACCENT_B, Ui.WARN, 0xFF5A5A72};
         String[] nm = {"Accounts & saved logins", "Browsing history",
@@ -264,6 +276,7 @@ public class SettingsActivity extends android.app.Activity {
             bar.addView(seg, new LinearLayout.LayoutParams(0, dp(8), (float) v[i]));
         }
         usageBox.addView(bar, Ui.lp(this, -1, dp(8), 0f, 0, 10, 0, 8));
+        if (!usageOpen) return;
         for (int i = 0; i < v.length; i++) legend(col[i], nm[i], v[i]);
         View line = new View(this);
         line.setBackgroundColor(Ui.BORDER);
@@ -299,20 +312,6 @@ public class SettingsActivity extends android.app.Activity {
                 refreshSizes();
             });
         }).start();
-    }
-
-    private void eraseAll() {
-        if (Store.browserRunning(this)) {
-            Toast.makeText(this, "Close the browser first", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Ui.confirm(this, "Erase everything?",
-                "All accounts, saved logins and history will be deleted from this phone. This can't be undone.",
-                "Erase all", true, () -> {
-                    Store.eraseAll(this);
-                    Toast.makeText(this, "All data erased", Toast.LENGTH_SHORT).show();
-                    refreshSizes();
-                });
     }
 
     // ---------- backup & sharing ----------
@@ -369,7 +368,7 @@ public class SettingsActivity extends android.app.Activity {
                 Store.finishPending(this);
                 Store.deleteRec(ShareProvider.dir(this));
                 String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
-                File out = new File(ShareProvider.dir(this), "Accounts-backup-" + stamp + ".accbak");
+                File out = new File(ShareProvider.dir(this), "Slots-backup-" + stamp + ".accbak");
                 OutputStream o = new FileOutputStream(out);
                 Store.exportBackup(this, o, pw);
                 runOnUiThread(() -> {
@@ -390,7 +389,7 @@ public class SettingsActivity extends android.app.Activity {
                     new Thread(() -> {
                         try {
                             Store.deleteRec(ShareProvider.dir(this));
-                            File out = new File(ShareProvider.dir(this), "Accounts.apk");
+                            File out = new File(ShareProvider.dir(this), "Slots.apk");
                             InputStream in = new FileInputStream(getApplicationInfo().sourceDir);
                             OutputStream o = new FileOutputStream(out);
                             try {
