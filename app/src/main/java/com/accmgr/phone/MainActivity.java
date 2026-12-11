@@ -93,13 +93,12 @@ public class MainActivity extends Activity {
         nextBtn = pageArrow(true);
         LinearLayout mid = new LinearLayout(this);
         mid.setGravity(Gravity.CENTER);
-        mid.addView(Ui.icon(this, R.drawable.ic_grid, Ui.ACCENT, 17));
         pageText = new TextView(this);
         pageText.setSingleLine(true);
         pageText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         pageText.setGravity(Gravity.CENTER);
         pageText.setTextColor(Ui.FG);
-        mid.addView(pageText, Ui.lp(this, -2, -2, 0f, 9, 0, 0, 0));
+        mid.addView(pageText, new LinearLayout.LayoutParams(-2, -2));
         pager.addView(prevBtn, new LinearLayout.LayoutParams(dp(50), -1));
         pager.addView(vline(), new LinearLayout.LayoutParams(dp(1), dp(24)));
         pager.addView(mid, new LinearLayout.LayoutParams(0, -1, 1f));
